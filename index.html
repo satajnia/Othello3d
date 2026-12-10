@@ -1,0 +1,1027 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>SATAJNIA — Othello 3D Tetraédrico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #060913;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: none;
+            color: #f8fafc;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass {
+            background: rgba(10, 15, 28, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .actuator-btn {
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(15, 23, 42, 0.65);
+        }
+        .actuator-btn.active {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(99, 102, 241, 0.35));
+            border-color: rgba(56, 189, 248, 0.85);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+            transform: translateY(-2px);
+        }
+        .elastic-btn {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(236, 72, 153, 0.25));
+            border: 1px solid rgba(251, 191, 36, 0.65);
+            box-shadow: 0 4px 18px rgba(245, 158, 11, 0.22);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+        }
+        .elastic-btn.diving {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.75), rgba(236, 72, 153, 0.75));
+            box-shadow: 0 0 28px rgba(245, 158, 11, 0.65);
+            transform: scale(0.95);
+        }
+        .safe-top {
+            padding-top: max(0.65rem, env(safe-area-inset-top));
+        }
+        .safe-bottom {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Lienzo 3D a Pantalla Completa -->
+    <div id="canvas-container"></div>
+
+    <!-- HUD SUPERIOR COMPACTO (Móvil-Primero) -->
+    <header class="fixed top-0 left-0 right-0 z-20 px-2.5 safe-top pointer-events-none flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-1.5 w-full">
+            
+            <!-- Emblema Oficial SATAJNIA -->
+            <div class="glass rounded-2xl px-2.5 py-1.5 flex items-center gap-2 pointer-events-auto shrink-0 shadow-lg">
+                <svg width="30" height="34" viewBox="0 0 120 140" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0">
+                    <defs>
+                        <path id="satajniaArc" d="M 14,34 A 52,32 0 0,1 106,34" />
+                    </defs>
+                    <text fill="#ffffff" font-family="Inter, sans-serif" font-weight="900" font-size="16.5" letter-spacing="2">
+                        <textPath href="#satajniaArc" startOffset="50%" text-anchor="middle">SATAJNIA</textPath>
+                    </text>
+                    <path d="M 18,40 Q 60,48 102,40 L 100,82 C 98,108 78,125 60,134 C 42,125 22,108 20,82 Z" fill="#090d16" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+                    <g transform="translate(60,84) rotate(-42)">
+                        <rect x="-4" y="-36" width="8" height="68" rx="3" fill="#ffffff"/>
+                        <circle cx="0" cy="-36" r="11" fill="#ffffff"/>
+                        <rect x="-4.5" y="-47" width="9" height="12" fill="#090d16"/>
+                        <circle cx="0" cy="34" r="8.5" fill="#ffffff"/>
+                        <circle cx="0" cy="34" r="4" fill="#090d16"/>
+                    </g>
+                    <g transform="translate(60,84) rotate(42)">
+                        <rect x="-3.5" y="-22" width="7" height="58" rx="2" fill="#ffffff"/>
+                        <path d="M -8,-22 L 0,-44 L 8,-22 L 5,-14 L -5,-14 Z" fill="#ffffff"/>
+                        <line x1="0" y1="-44" x2="0" y2="-27" stroke="#090d16" stroke-width="2"/>
+                        <circle cx="0" cy="-26" r="2.2" fill="#090d16"/>
+                    </g>
+                    <path d="M 52,55 C 66,53 76,63 77,78 C 78,91 74,103 77,111 L 46,111 C 48,102 52,95 51,88 C 46,90 40,90 37,86 C 35,83 38,77 42,72 L 45,65 L 43,57 L 50,60 Z" fill="#ffffff" stroke="#090d16" stroke-width="2.5" stroke-linejoin="round"/>
+                    <path d="M 65,57 L 60,64 M 72,64 L 65,69 M 75,74 L 67,77 M 75,85 L 67,86" stroke="#090d16" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M 47,73 L 52,71 L 50,76 Z" fill="#090d16"/>
+                </svg>
+                <div class="leading-tight">
+                    <div class="text-xs font-black tracking-wider text-white">SATAJNIA</div>
+                    <div class="text-[9px] text-sky-300 font-medium">3D Tetraédrico</div>
+                </div>
+            </div>
+
+            <!-- Marcador Óptico Compacto (Solo lo visible existe) -->
+            <div class="glass rounded-2xl px-2.5 py-1.5 flex items-center gap-2 pointer-events-auto shadow-lg">
+                <div class="flex items-center gap-1">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#00d2ff] shadow-[0_0_6px_#00d2ff]"></span>
+                    <span id="score-p1" class="text-xs font-extrabold text-white">0</span>
+                    <span id="hidden-p1" class="text-[9px] text-slate-400">(0)</span>
+                </div>
+                <span class="text-slate-600 text-xs">/</span>
+                <div class="flex items-center gap-1">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#ff6b6b] shadow-[0_0_6px_#ff6b6b]"></span>
+                    <span id="score-p2" class="text-xs font-extrabold text-white">0</span>
+                    <span id="hidden-p2" class="text-[9px] text-slate-400">(0)</span>
+                </div>
+            </div>
+
+            <!-- Botones Rápidos: VR, Ayuda y Reinicio -->
+            <div class="flex items-center gap-1 pointer-events-auto shrink-0">
+                <button id="btn-vr" onclick="toggleVRSession()" class="glass rounded-xl px-2 py-1.5 text-[11px] font-bold text-emerald-300 border-emerald-500/40 active:scale-95 transition flex items-center gap-1">
+                    <span>🥽</span>
+                    <span id="btn-vr-label">VR</span>
+                </button>
+                <button onclick="toggleHelpModal(true)" aria-label="Ayuda" class="glass rounded-xl w-8 h-8 flex items-center justify-center text-xs font-bold text-sky-300 active:scale-95 transition">
+                    ?
+                </button>
+                <button onclick="resetUniverse()" aria-label="Reiniciar" class="glass rounded-xl w-8 h-8 flex items-center justify-center text-xs text-slate-300 active:scale-95 transition">
+                    ↺
+                </button>
+            </div>
+        </div>
+
+        <!-- Píldora de Estado / Guía Contextual -->
+        <div class="flex justify-center w-full">
+            <div id="status-banner" class="glass rounded-full px-3 py-1 text-[11px] text-slate-200 text-center truncate max-w-[95vw] shadow">
+                Toca la esfera gris de origen para abrir tus 3 direcciones tetraédricas.
+            </div>
+        </div>
+    </header>
+
+    <!-- HUD INFERIOR PARA PULGARES (Móvil-Primero) -->
+    <footer class="fixed bottom-0 left-0 right-0 z-20 px-2.5 safe-bottom pointer-events-none flex flex-col gap-2">
+        
+        <!-- Fila Superior del Pie: Turno Activo + Estación + Botón Ancla Elástica -->
+        <div class="flex items-center justify-between gap-2 w-full">
+            <!-- Turno y Parada Activa -->
+            <div class="glass rounded-2xl px-2.5 py-1.5 flex items-center gap-2 pointer-events-auto shadow-lg">
+                <button onclick="toggleTurn()" class="flex items-center gap-1.5 pr-2 border-r border-slate-700/80 active:scale-95 transition">
+                    <span id="turn-dot" class="w-2.5 h-2.5 rounded-full bg-[#00d2ff] shadow-[0_0_8px_#00d2ff]"></span>
+                    <span id="turn-label" class="text-[11px] font-bold text-white">J1</span>
+                </button>
+                <span id="vp-badge" class="text-[10px] font-semibold text-amber-300 truncate max-w-[115px]">
+                    Vista #0 (4L)
+                </span>
+            </div>
+
+            <!-- Ancla Elástica (Mantener pulsado para sumergirse al interior) -->
+            <button id="btn-elastic" class="elastic-btn pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-1.5 text-xs font-bold text-amber-100 shadow-lg">
+                <span>⚓</span>
+                <span>Ancla Elástica</span>
+            </button>
+        </div>
+
+        <!-- Barra de los 4 Actuadores Fundamentales -->
+        <nav class="glass rounded-2xl p-1.5 grid grid-cols-4 gap-1.5 pointer-events-auto shadow-2xl">
+            <button id="mode-BUILD" onclick="setMode('BUILD')" class="actuator-btn active rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+                <span class="text-base leading-none">💠</span>
+                <span class="text-[10px] font-bold tracking-tight text-white">Construir</span>
+            </button>
+            <button id="mode-PIECE" onclick="setMode('PIECE')" class="actuator-btn rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+                <span class="text-base leading-none">⚪</span>
+                <span class="text-[10px] font-bold tracking-tight text-white">Ficha</span>
+            </button>
+            <button id="mode-CREATE_VP" onclick="setMode('CREATE_VP')" class="actuator-btn rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+                <span class="text-base leading-none">👁️</span>
+                <span class="text-[10px] font-bold tracking-tight text-white">Pto. Vista</span>
+            </button>
+            <button id="mode-MOVE_VP" onclick="setMode('MOVE_VP')" class="actuator-btn rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+                <span class="text-base leading-none">🧭</span>
+                <span class="text-[10px] font-bold tracking-tight text-white">Mover POV</span>
+            </button>
+        </nav>
+    </footer>
+
+    <!-- MODAL DE REGLAS RÁPIDAS (?) -->
+    <div id="help-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass rounded-3xl max-w-md w-full p-5 border border-white/15 shadow-2xl flex flex-col gap-3 max-h-[85dvh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                <h2 class="text-base font-black tracking-wide text-white">SATAJNIA — Leyes del Espacio</h2>
+                <button onclick="toggleHelpModal(false)" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-sm font-bold text-white">✕</button>
+            </div>
+            <div class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+                <p><strong class="text-sky-300">1. Principio Óptico:</strong> Solo existe lo que ves directamente desde tu Punto de Vista. Si una esfera queda tapada detrás de otra, se vuelve fantasma y <em>no suma puntos</em>.</p>
+                <p><strong class="text-sky-300">2. Construir (💠):</strong> Toca una esfera visible para iluminar sus direcciones tetraédricas. Al elegir una, nace una arista (15% opacidad) y una nueva esfera (85% opacidad).</p>
+                <p><strong class="text-sky-300">3. Ficha (⚪):</strong> Coloca tu color en una esfera gris visible o traslada una ficha tuya a otra esfera conectada para capturar fichas rivales alineadas.</p>
+                <p><strong class="text-sky-300">4. Pto. Vista (👁️) y Mover POV (🧭):</strong> Funda estaciones de observación situadas exactamente a <strong>4 aristas de distancia (4L)</strong> unidas por el Hilo de Ariadna, o traslada tu estación en órbita tetraédrica.</p>
+                <p><strong class="text-amber-300">5. Ancla Elástica (⚓):</strong> Mantén pulsado el botón para sumergirte al núcleo de la estructura y observar desde dentro; al soltar, regresas elásticamente a tu estación a 4L.</p>
+                <p><strong class="text-emerald-300">Gesto Táctil:</strong> Arrastra con un dedo para girar suavemente tu mirada alrededor del punto de vista.</p>
+            </div>
+            <button onclick="toggleHelpModal(false)" class="mt-2 w-full py-2.5 rounded-xl bg-sky-500/30 border border-sky-400/50 text-xs font-bold text-white">
+                Entendido, volver al tablero
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTES GEOMÉTRICAS DEL UNIVERSO TETRAÉDRICO ---
+        const EDGE_LENGTH = 2.6;          // Longitud unitaria L de una arista
+        const VIEWPOINT_DIST = EDGE_LENGTH * 4; // Distancia reglamentaria de 4 aristas (4L)
+        const NODE_RADIUS = 0.44;         // Radio visual de cada esfera estructural
+        const OCCLUSION_THRESHOLD = 0.62; // Umbral de eclipse óptico en línea de visión
+        const MAX_RADIUS_LAYERS = 8;      // Acotamiento espacial (8 niveles desde el origen)
+
+        // Vectores base tetraédricos puros (sin rejilla cartesiana)
+        const TETRA_DIRS_A = [
+            new THREE.Vector3(1, 1, 1).normalize(),
+            new THREE.Vector3(1, -1, -1).normalize(),
+            new THREE.Vector3(-1, 1, -1).normalize(),
+            new THREE.Vector3(-1, -1, 1).normalize()
+        ];
+        const TETRA_DIRS_B = TETRA_DIRS_A.map(v => v.clone().negate());
+
+        // --- ESTADO DE LA ESCENA Y DEL JUEGO ---
+        let scene, camera, cameraRig, renderer, raycaster, pointer;
+        let nodes = [];
+        let edges = [];
+        let candidateFields = [];
+        let viewpoints = [];
+
+        let currentMode = 'BUILD';
+        let currentPlayer = 1; // 1 = Cian (#00d2ff), 2 = Coral (#ff6b6b)
+        let selectedNodeId = null;
+
+        // Cámara y Ancla Elástica
+        let activeVpIndex = 0;
+        let camCurrentPos = new THREE.Vector3();
+        let camCurrentLookAt = new THREE.Vector3();
+        let camTargetPos = new THREE.Vector3();
+        let camTargetLookAt = new THREE.Vector3();
+        let isElasticDiving = false;
+
+        // Control táctil de mirada orbital suave
+        let lookYaw = 0;
+        let lookPitch = 0;
+        let isDragging = false;
+        let dragMoved = false;
+        let prevTouch = { x: 0, y: 0 };
+
+        // WebXR
+        let xrSession = null;
+        let vrControllers = [];
+        const vrTempMatrix = new THREE.Matrix4();
+        let vrCooldown = 0;
+
+        // Grupos de objetos
+        const worldGroup = new THREE.Group();
+        const ghostGroup = new THREE.Group();
+        const vpGroup = new THREE.Group();
+
+        // --- INICIALIZACIÓN ---
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x060913, 0.016);
+
+            cameraRig = new THREE.Group();
+            scene.add(cameraRig);
+
+            camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 200);
+            cameraRig.add(camera);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.xr.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            pointer = new THREE.Vector2();
+
+            // Iluminación
+            scene.add(new THREE.AmbientLight(0xdbeafe, 0.85));
+            const keyLight = new THREE.PointLight(0xffffff, 1.2, 70);
+            keyLight.position.set(14, 20, 16);
+            scene.add(keyLight);
+            const rimLight = new THREE.PointLight(0x38bdf8, 0.8, 60);
+            rimLight.position.set(-16, -14, -12);
+            scene.add(rimLight);
+
+            createStarfield();
+            scene.add(worldGroup);
+            scene.add(ghostGroup);
+            scene.add(vpGroup);
+
+            setupVRControllers();
+            checkVRAvailability();
+            resetUniverse();
+
+            // Eventos táctiles y de ratón
+            const dom = renderer.domElement;
+            dom.addEventListener('pointerdown', onPointerDown);
+            dom.addEventListener('pointermove', onPointerMove);
+            dom.addEventListener('pointerup', onPointerUp);
+            window.addEventListener('resize', onWindowResize);
+
+            // Ancla Elástica (Mantener pulsado)
+            const elasticBtn = document.getElementById('btn-elastic');
+            elasticBtn.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                startElasticDive();
+            });
+            window.addEventListener('pointerup', () => {
+                if (isElasticDiving) endElasticDive();
+            });
+            window.addEventListener('pointercancel', () => {
+                if (isElasticDiving) endElasticDive();
+            });
+
+            renderer.setAnimationLoop(animate);
+        }
+
+        function createStarfield() {
+            const count = 450;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count * 3; i++) {
+                positions[i] = (Math.random() - 0.5) * 95;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.16, transparent: true, opacity: 0.45 });
+            scene.add(new THREE.Points(geo, mat));
+        }
+
+        // --- REINICIO AL PUNTO DE ORIGEN ---
+        function resetUniverse() {
+            clearGroup(worldGroup);
+            clearGroup(ghostGroup);
+            clearGroup(vpGroup);
+
+            nodes = [];
+            edges = [];
+            candidateFields = [];
+            viewpoints = [];
+            selectedNodeId = null;
+            currentPlayer = 1;
+            isElasticDiving = false;
+            lookYaw = 0;
+            lookPitch = 0;
+
+            // 1. Esfera gris neutra de origen (85% opacidad)
+            const originNode = createNode(new THREE.Vector3(0, 0, 0), 0, 0);
+
+            // 2. Punto de Vista compartido inicial a exactamente 4 aristas de distancia (4L)
+            const initialDir = new THREE.Vector3(0.45, 0.55, 0.70).normalize();
+            const initialVpPos = initialDir.multiplyScalar(VIEWPOINT_DIST);
+            createViewpoint(originNode.id, initialVpPos);
+            activateViewpoint(0, true);
+
+            updateTurnUI();
+            setMode('BUILD');
+            selectNodeForExpansion(originNode.id);
+            setStatus("Origen listo: elige una esfera fantasma para expandir el espacio.");
+        }
+
+        function clearGroup(group) {
+            while (group.children.length > 0) {
+                const obj = group.children[0];
+                group.remove(obj);
+            }
+        }
+
+        // --- CREACIÓN DE NODOS Y ARISTAS ---
+        function createNode(pos, parity, owner = 0) {
+            const id = nodes.length;
+            const geo = new THREE.SphereGeometry(NODE_RADIUS, 28, 28);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: getOwnerColor(owner),
+                roughness: 0.25,
+                metalness: 0.1,
+                transparent: true,
+                opacity: 0.85
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            mesh.userData = { nodeId: id };
+            worldGroup.add(mesh);
+
+            // Anillo de selección sutil
+            const haloGeo = new THREE.RingGeometry(NODE_RADIUS * 1.28, NODE_RADIUS * 1.48, 32);
+            const haloMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.0
+            });
+            const halo = new THREE.Mesh(haloGeo, haloMat);
+            halo.position.copy(pos);
+            worldGroup.add(halo);
+
+            const nodeObj = {
+                id,
+                pos: pos.clone(),
+                parity,
+                owner,
+                mesh,
+                halo,
+                isVisible: true
+            };
+            nodes.push(nodeObj);
+            return nodeObj;
+        }
+
+        function getOwnerColor(owner) {
+            if (owner === 1) return 0x00d2ff; // Jugador 1: Cian
+            if (owner === 2) return 0xff6b6b; // Jugador 2: Coral
+            return 0x94a3b8;                    // Neutro: Gris
+        }
+
+        function createEdge(nodeA, nodeB) {
+            const exists = edges.some(e =>
+                (e.a === nodeA.id && e.b === nodeB.id) || (e.a === nodeB.id && e.b === nodeA.id)
+            );
+            if (exists) return;
+
+            const dir = new THREE.Vector3().subVectors(nodeB.pos, nodeA.pos);
+            const len = dir.length();
+            const mid = new THREE.Vector3().addVectors(nodeA.pos, nodeB.pos).multiplyScalar(0.5);
+
+            const geo = new THREE.CylinderGeometry(0.055, 0.055, len, 12);
+            const mat = new THREE.MeshBasicMaterial({
+                color: 0xe2e8f0,
+                transparent: true,
+                opacity: 0.15 // Regla: arista formalizada al 15% de opacidad
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(mid);
+            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+            worldGroup.add(mesh);
+
+            edges.push({ a: nodeA.id, b: nodeB.id, mesh });
+        }
+
+        // --- CAMPOS CANDIDATOS (LAS OPCIONES TETRAÉDRICAS) ---
+        function clearCandidateFields() {
+            clearGroup(ghostGroup);
+            candidateFields = [];
+        }
+
+        function selectNodeForExpansion(nodeId) {
+            selectedNodeId = nodeId;
+            updateSelectionHalos();
+            clearCandidateFields();
+
+            const baseNode = nodes[nodeId];
+            if (!baseNode) return;
+
+            const dirs = baseNode.parity === 0 ? TETRA_DIRS_A : TETRA_DIRS_B;
+            let count = 0;
+
+            dirs.forEach((dir, idx) => {
+                if (count >= 3 && nodes.length === 1) return; // En el origen mostramos 3 opciones claras
+                const targetPos = baseNode.pos.clone().addScaledVector(dir, EDGE_LENGTH);
+
+                // Acotamiento espacial (máximo 8 capas desde el centro)
+                if (targetPos.length() > EDGE_LENGTH * MAX_RADIUS_LAYERS) return;
+
+                // Evitar duplicar nodos ya existentes en esa posición
+                const alreadyExists = nodes.some(n => n.pos.distanceTo(targetPos) < 0.35);
+                if (alreadyExists) return;
+
+                const ghostGeo = new THREE.SphereGeometry(NODE_RADIUS * 0.88, 20, 20);
+                const ghostMat = new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.28,
+                    wireframe: false
+                });
+                const ghostMesh = new THREE.Mesh(ghostGeo, ghostMat);
+                ghostMesh.position.copy(targetPos);
+                ghostMesh.userData = { fromNodeId: nodeId, pos: targetPos, dirIndex: idx };
+                ghostGroup.add(ghostMesh);
+
+                // Guía punteada sutil hacia el campo candidato
+                const lineGeo = new THREE.BufferGeometry().setFromPoints([baseNode.pos, targetPos]);
+                const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28 });
+                ghostGroup.add(new THREE.Line(lineGeo, lineMat));
+
+                candidateFields.push({ mesh: ghostMesh, pos: targetPos, fromNodeId: nodeId });
+                count++;
+            });
+        }
+
+        function updateSelectionHalos() {
+            nodes.forEach(n => {
+                n.halo.material.opacity = (n.id === selectedNodeId && n.isVisible) ? 0.85 : 0.0;
+            });
+        }
+
+        // --- LÓGICA DE CAPTURA OTHELLO EN LÍNEA TETRAÉDRICA ---
+        function applyOthelloCaptures(placedNode) {
+            let totalFlipped = 0;
+            const opponent = currentPlayer === 1 ? 2 : 1;
+            const allDirs = [...TETRA_DIRS_A, ...TETRA_DIRS_B];
+
+            allDirs.forEach(dir => {
+                let chain = [];
+                let cursor = placedNode.pos.clone();
+
+                for (let step = 1; step <= MAX_RADIUS_LAYERS * 2; step++) {
+                    cursor.addScaledVector(dir, EDGE_LENGTH);
+                    const found = nodes.find(n => n.pos.distanceTo(cursor) < 0.35);
+                    if (!found || found.owner === 0) {
+                        chain = [];
+                        break;
+                    }
+                    if (found.owner === opponent) {
+                        chain.push(found);
+                    } else if (found.owner === currentPlayer) {
+                        if (chain.length > 0) {
+                            chain.forEach(target => {
+                                target.owner = currentPlayer;
+                                target.mesh.material.color.setHex(getOwnerColor(currentPlayer));
+                                totalFlipped++;
+                            });
+                        }
+                        break;
+                    }
+                }
+            });
+
+            return totalFlipped;
+        }
+
+        // --- PUNTOS DE VISTA ("PARADAS DE AUTOBÚS" A 4 ARISTAS) Y HILO DE ARIADNA ---
+        function createViewpoint(anchorNodeId, vpPos) {
+            const anchorNode = nodes[anchorNodeId];
+            const vpIdx = viewpoints.length;
+
+            // Baliza octaedrica del Punto de Vista
+            const vpGeo = new THREE.OctahedronGeometry(0.32, 0);
+            const vpMat = new THREE.MeshBasicMaterial({
+                color: 0xfbbf24,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.75
+            });
+            const vpMesh = new THREE.Mesh(vpGeo, vpMat);
+            vpMesh.position.copy(vpPos);
+            vpMesh.userData = { vpIndex: vpIdx };
+            vpGroup.add(vpMesh);
+
+            // Hilo de Ariadna que une la estación con su nodo ancla
+            const threadGeo = new THREE.BufferGeometry().setFromPoints([anchorNode.pos, vpPos]);
+            const threadMat = new THREE.LineBasicMaterial({
+                color: 0xfbbf24,
+                transparent: true,
+                opacity: 0.25
+            });
+            const threadLine = new THREE.Line(threadGeo, threadMat);
+            vpGroup.add(threadLine);
+
+            viewpoints.push({
+                id: vpIdx,
+                anchorNodeId,
+                pos: vpPos.clone(),
+                mesh: vpMesh,
+                threadLine
+            });
+            return vpIdx;
+        }
+
+        function activateViewpoint(idx, instant = false) {
+            if (!viewpoints[idx]) return;
+            activeVpIndex = idx;
+            const vp = viewpoints[idx];
+            const anchor = nodes[vp.anchorNodeId];
+
+            lookYaw = 0;
+            lookPitch = 0;
+            camTargetPos.copy(vp.pos);
+            camTargetLookAt.copy(anchor.pos);
+
+            if (instant) {
+                camCurrentPos.copy(camTargetPos);
+                camCurrentLookAt.copy(camTargetLookAt);
+            }
+
+            viewpoints.forEach((v, i) => {
+                v.mesh.material.color.setHex(i === idx ? 0x38bdf8 : 0xfbbf24);
+                v.threadLine.material.opacity = i === idx ? 0.45 : 0.15;
+            });
+
+            document.getElementById('vp-badge').textContent = `Vista #${idx} (4L)`;
+        }
+
+        function createViewpointFromNode(nodeId) {
+            const anchor = nodes[nodeId];
+            // Calcular normal inversa respecto a los vecinos conectados para salir hacia espacio abierto
+            const connected = edges.filter(e => e.a === nodeId || e.b === nodeId);
+            const inwardSum = new THREE.Vector3();
+
+            connected.forEach(e => {
+                const otherId = e.a === nodeId ? e.b : e.a;
+                const diff = new THREE.Vector3().subVectors(nodes[otherId].pos, anchor.pos).normalize();
+                inwardSum.add(diff);
+            });
+
+            let outwardDir;
+            if (inwardSum.lengthSq() > 0.01) {
+                outwardDir = inwardSum.negate().normalize();
+            } else {
+                outwardDir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+            }
+
+            const newPos = anchor.pos.clone().addScaledVector(outwardDir, VIEWPOINT_DIST);
+            const newIdx = createViewpoint(nodeId, newPos);
+            activateViewpoint(newIdx);
+            setStatus(`Nueva estación #${newIdx} fundada a 4 aristas de distancia.`);
+        }
+
+        function orbitShiftActiveViewpoint() {
+            const vp = viewpoints[activeVpIndex];
+            if (!vp) return;
+            const anchor = nodes[vp.anchorNodeId];
+            const dirs = anchor.parity === 0 ? TETRA_DIRS_A : TETRA_DIRS_B;
+            const randomDir = dirs[Math.floor(Math.random() * dirs.length)];
+
+            // Desplazamiento tetraédrico manteniendo estrictamente la distancia de 4 aristas (4L)
+            const currentVec = new THREE.Vector3().subVectors(vp.pos, anchor.pos);
+            const shiftedDir = currentVec.normalize().addScaledVector(randomDir, 0.85).normalize();
+            vp.pos.copy(anchor.pos).addScaledVector(shiftedDir, VIEWPOINT_DIST);
+
+            vp.mesh.position.copy(vp.pos);
+            vp.threadLine.geometry.setFromPoints([anchor.pos, vp.pos]);
+            activateViewpoint(activeVpIndex);
+            setStatus(`POV #${activeVpIndex} trasladado en dirección tetraédrica (4L).`);
+        }
+
+        // --- ANCLA ELÁSTICA (SUMERGIRSE Y REBOTAR) ---
+        function startElasticDive() {
+            const vp = viewpoints[activeVpIndex];
+            if (!vp) return;
+            isElasticDiving = true;
+            document.getElementById('btn-elastic').classList.add('diving');
+
+            const anchor = nodes[vp.anchorNodeId];
+            // Nos sumergimos justo al interior del nodo ancla mirando hacia el centro del universo
+            camTargetPos.copy(anchor.pos).lerp(vp.pos, 0.14);
+            camTargetLookAt.set(0, 0, 0);
+            setStatus("⚓ Ancla Elástica: inmersión interna activa (suelta para volver).");
+        }
+
+        function endElasticDive() {
+            if (!isElasticDiving) return;
+            isElasticDiving = false;
+            document.getElementById('btn-elastic').classList.remove('diving');
+            activateViewpoint(activeVpIndex);
+            setStatus(`Retorno elástico completado a Vista #${activeVpIndex} (4L).`);
+        }
+
+        // --- MODOS DE ACTUADOR Y TURNOS ---
+        function setMode(mode) {
+            currentMode = mode;
+            ['BUILD', 'PIECE', 'CREATE_VP', 'MOVE_VP'].forEach(m => {
+                const el = document.getElementById(`mode-${m}`);
+                if (el) el.classList.toggle('active', m === mode);
+            });
+
+            if (mode === 'BUILD') {
+                if (selectedNodeId !== null) selectNodeForExpansion(selectedNodeId);
+                setStatus("💠 Construir: toca una esfera visible y elige dirección tetraédrica.");
+            } else if (mode === 'PIECE') {
+                clearCandidateFields();
+                setStatus("⚪ Ficha: toca una esfera gris para poner ficha o traslada una tuya.");
+            } else if (mode === 'CREATE_VP') {
+                clearCandidateFields();
+                setStatus("👁️ Pto. Vista: toca cualquier esfera visible para proyectar estación a 4L.");
+            } else if (mode === 'MOVE_VP') {
+                clearCandidateFields();
+                if (viewpoints.length > 1) {
+                    const nextIdx = (activeVpIndex + 1) % viewpoints.length;
+                    activateViewpoint(nextIdx);
+                    setStatus(`🧭 Saltaste a Vista #${nextIdx}. Toca de nuevo para orbitar 4L.`);
+                } else {
+                    orbitShiftActiveViewpoint();
+                }
+            }
+        }
+
+        function toggleTurn() {
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updateTurnUI();
+        }
+
+        function updateTurnUI() {
+            const dot = document.getElementById('turn-dot');
+            const label = document.getElementById('turn-label');
+            if (currentPlayer === 1) {
+                dot.style.backgroundColor = '#00d2ff';
+                dot.style.boxShadow = '0 0 8px #00d2ff';
+                label.textContent = 'J1';
+            } else {
+                dot.style.backgroundColor = '#ff6b6b';
+                dot.style.boxShadow = '0 0 8px #ff6b6b';
+                label.textContent = 'J2';
+            }
+        }
+
+        function setStatus(msg) {
+            document.getElementById('status-banner').textContent = msg;
+        }
+
+        function toggleHelpModal(show) {
+            const modal = document.getElementById('help-modal');
+            modal.classList.toggle('hidden', !show);
+            modal.classList.toggle('flex', show);
+        }
+
+        // --- INTERACCIÓN TÁCTIL Y RAYCASTING ---
+        function onPointerDown(e) {
+            isDragging = true;
+            dragMoved = false;
+            prevTouch = { x: e.clientX, y: e.clientY };
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging) return;
+            const dx = e.clientX - prevTouch.x;
+            const dy = e.clientY - prevTouch.y;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+                dragMoved = true;
+            }
+            if (dragMoved) {
+                lookYaw -= dx * 0.0045;
+                lookPitch = Math.max(-0.85, Math.min(0.85, lookPitch + dy * 0.0045));
+                prevTouch = { x: e.clientX, y: e.clientY };
+            }
+        }
+
+        function onPointerUp(e) {
+            const wasTap = isDragging && !dragMoved;
+            isDragging = false;
+            if (!wasTap) return;
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+
+            // 1. Comprobar campos candidatos en modo Construir
+            if (currentMode === 'BUILD' && candidateFields.length > 0) {
+                const hits = raycaster.intersectObjects(candidateFields.map(c => c.mesh));
+                if (hits.length > 0) {
+                    const data = hits[0].object.userData;
+                    const parent = nodes[data.fromNodeId];
+                    const nextParity = parent.parity === 0 ? 1 : 0;
+                    const newNode = createNode(data.pos, nextParity, 0); // Esfera neutra gris al 85%
+                    createEdge(parent, newNode);
+                    clearCandidateFields();
+                    selectNodeForExpansion(newNode.id);
+                    toggleTurn();
+                    setStatus("Esfera (85%) y arista (15%) formalizadas.");
+                    return;
+                }
+            }
+
+            // 2. Comprobar clics en balizas de Punto de Vista
+            const vpHits = raycaster.intersectObjects(viewpoints.map(v => v.mesh));
+            if (vpHits.length > 0) {
+                const idx = vpHits[0].object.userData.vpIndex;
+                activateViewpoint(idx);
+                setStatus(`Observando desde Vista #${idx} (4L).`);
+                return;
+            }
+
+            // 3. Comprobar clics en esferas existentes (solo las ópticamente visibles existen)
+            const visibleMeshes = nodes.filter(n => n.isVisible || isElasticDiving).map(n => n.mesh);
+            const nodeHits = raycaster.intersectObjects(visibleMeshes);
+            if (nodeHits.length > 0) {
+                const hitNodeId = nodeHits[0].object.userData.nodeId;
+                handleNodeTap(hitNodeId);
+            }
+        }
+
+        function handleNodeTap(nodeId) {
+            const node = nodes[nodeId];
+            if (!node) return;
+
+            if (currentMode === 'BUILD') {
+                selectNodeForExpansion(nodeId);
+                setStatus(`Esfera #${nodeId} seleccionada: elige una dirección tetraédrica.`);
+            } else if (currentMode === 'PIECE') {
+                if (node.owner === 0) {
+                    // Colocar ficha en esfera neutra visible
+                    node.owner = currentPlayer;
+                    node.mesh.material.color.setHex(getOwnerColor(currentPlayer));
+                    const flipped = applyOthelloCaptures(node);
+                    selectedNodeId = null;
+                    updateSelectionHalos();
+                    toggleTurn();
+                    setStatus(flipped > 0
+                        ? `¡Ficha colocada y ${flipped} ficha(s) capturada(s)!`
+                        : `Ficha colocada en esfera #${nodeId}.`);
+                } else if (node.owner === currentPlayer) {
+                    // Seleccionar ficha propia para trasladarla
+                    selectedNodeId = nodeId;
+                    updateSelectionHalos();
+                    setStatus(`Ficha #${nodeId} lista para trasladar: toca una esfera gris conectada.`);
+                }
+            } else if (currentMode === 'CREATE_VP') {
+                createViewpointFromNode(nodeId);
+                toggleTurn();
+            } else if (currentMode === 'MOVE_VP') {
+                // Reanclar el punto de vista actual hacia este nodo a 4L
+                const vp = viewpoints[activeVpIndex];
+                const dir = new THREE.Vector3().subVectors(vp.pos, node.pos).normalize();
+                vp.anchorNodeId = nodeId;
+                vp.pos.copy(node.pos).addScaledVector(dir, VIEWPOINT_DIST);
+                vp.mesh.position.copy(vp.pos);
+                vp.threadLine.geometry.setFromPoints([node.pos, vp.pos]);
+                activateViewpoint(activeVpIndex);
+                setStatus(`Vista #${activeVpIndex} reanclada a esfera #${nodeId} (4L).`);
+            }
+        }
+
+        // --- SOPORTE WEBXR (GAFAS VR) ---
+        async function checkVRAvailability() {
+            const label = document.getElementById('btn-vr-label');
+            if ('xr' in navigator) {
+                try {
+                    const ok = await navigator.xr.isSessionSupported('immersive-vr');
+                    label.textContent = ok ? 'Enter VR' : 'VR';
+                } catch {
+                    label.textContent = 'VR';
+                }
+            }
+        }
+
+        async function toggleVRSession() {
+            if (!('xr' in navigator)) {
+                setStatus("Abre este enlace en el navegador de tus gafas Meta Quest para entrar en VR.");
+                return;
+            }
+            if (xrSession) {
+                await xrSession.end();
+                return;
+            }
+            try {
+                const ok = await navigator.xr.isSessionSupported('immersive-vr');
+                if (!ok) {
+                    setStatus("No hay visor VR conectado en este dispositivo.");
+                    return;
+                }
+                const session = await navigator.xr.requestSession('immersive-vr', {
+                    optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+                });
+                xrSession = session;
+                renderer.xr.setSession(session);
+                document.getElementById('btn-vr-label').textContent = 'Salir';
+                session.addEventListener('end', () => {
+                    xrSession = null;
+                    document.getElementById('btn-vr-label').textContent = 'Enter VR';
+                });
+            } catch (err) {
+                setStatus("Error iniciando VR: " + err.message);
+            }
+        }
+
+        function setupVRControllers() {
+            for (let i = 0; i < 2; i++) {
+                const ctrl = renderer.xr.getController(i);
+                const laserGeo = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(0, 0, -18)
+                ]);
+                const laserMat = new THREE.LineBasicMaterial({
+                    color: i === 0 ? 0x38bdf8 : 0xfbbf24,
+                    transparent: true,
+                    opacity: 0.75
+                });
+                ctrl.add(new THREE.Line(laserGeo, laserMat));
+
+                ctrl.addEventListener('selectstart', () => handleVRSelect(ctrl));
+                ctrl.addEventListener('squeezestart', () => startElasticDive());
+                ctrl.addEventListener('squeezeend', () => endElasticDive());
+
+                cameraRig.add(ctrl);
+                vrControllers.push(ctrl);
+            }
+        }
+
+        function handleVRSelect(ctrl) {
+            vrTempMatrix.identity().extractRotation(ctrl.matrixWorld);
+            raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+            raycaster.ray.direction.set(0, 0, -1).applyMatrix4(vrTempMatrix);
+
+            if (currentMode === 'BUILD' && candidateFields.length > 0) {
+                const hits = raycaster.intersectObjects(candidateFields.map(c => c.mesh));
+                if (hits.length > 0) {
+                    const data = hits[0].object.userData;
+                    const parent = nodes[data.fromNodeId];
+                    const newNode = createNode(data.pos, parent.parity === 0 ? 1 : 0, 0);
+                    createEdge(parent, newNode);
+                    clearCandidateFields();
+                    selectNodeForExpansion(newNode.id);
+                    toggleTurn();
+                    return;
+                }
+            }
+            const visibleMeshes = nodes.filter(n => n.isVisible || isElasticDiving).map(n => n.mesh);
+            const nodeHits = raycaster.intersectObjects(visibleMeshes);
+            if (nodeHits.length > 0) {
+                handleNodeTap(nodeHits[0].object.userData.nodeId);
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- BUCLE PRINCIPAL Y CÁLCULO DE VISIBILIDAD ÓPTICA ---
+        function animate() {
+            const lerpFactor = isElasticDiving ? 0.14 : 0.09;
+            camCurrentPos.lerp(camTargetPos, lerpFactor);
+            camCurrentLookAt.lerp(camTargetLookAt, lerpFactor);
+
+            if (renderer.xr.isPresenting) {
+                cameraRig.position.copy(camCurrentPos);
+            } else {
+                cameraRig.position.set(0, 0, 0);
+                camera.position.copy(camCurrentPos);
+
+                const forward = new THREE.Vector3().subVectors(camCurrentLookAt, camCurrentPos).normalize();
+                const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+                const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+
+                const lookPoint = camCurrentLookAt.clone()
+                    .addScaledVector(right, Math.sin(lookYaw) * 3.4)
+                    .addScaledVector(up, Math.sin(lookPitch) * 3.4);
+
+                camera.lookAt(lookPoint);
+            }
+
+            const eyeWorldPos = new THREE.Vector3();
+            camera.getWorldPosition(eyeWorldPos);
+
+            nodes.forEach(n => n.halo.lookAt(eyeWorldPos));
+            viewpoints.forEach(v => { v.mesh.rotation.y += 0.015; });
+
+            updateOpticalVisibility(eyeWorldPos);
+            renderer.render(scene, camera);
+        }
+
+        function updateOpticalVisibility(eyePos) {
+            const sorted = nodes
+                .map(n => ({ node: n, dist: eyePos.distanceTo(n.pos) }))
+                .sort((a, b) => a.dist - b.dist);
+
+            let p1Vis = 0, p1Hid = 0;
+            let p2Vis = 0, p2Hid = 0;
+
+            for (let i = 0; i < sorted.length; i++) {
+                const curr = sorted[i];
+                const toCurr = new THREE.Vector3().subVectors(curr.node.pos, eyePos);
+                const distCurr = toCurr.length();
+                const dir = toCurr.clone().normalize();
+
+                let eclipsed = false;
+                for (let j = 0; j < i; j++) {
+                    const closer = sorted[j];
+                    const toCloser = new THREE.Vector3().subVectors(closer.node.pos, eyePos);
+                    const proj = toCloser.dot(dir);
+                    if (proj > 0 && proj < distCurr) {
+                        const perp = toCloser.clone().addScaledVector(dir, -proj).length();
+                        if (perp < OCCLUSION_THRESHOLD) {
+                            eclipsed = true;
+                            break;
+                        }
+                    }
+                }
+
+                curr.node.isVisible = !eclipsed;
+                if (eclipsed && !isElasticDiving) {
+                    curr.node.mesh.material.opacity = 0.10;
+                    curr.node.mesh.material.wireframe = true;
+                } else {
+                    curr.node.mesh.material.opacity = 0.85;
+                    curr.node.mesh.material.wireframe = false;
+                }
+
+                if (curr.node.owner === 1) {
+                    if (!eclipsed) p1Vis++; else p1Hid++;
+                } else if (curr.node.owner === 2) {
+                    if (!eclipsed) p2Vis++; else p2Hid++;
+                }
+            }
+
+            document.getElementById('score-p1').textContent = p1Vis;
+            document.getElementById('hidden-p1').textContent = `(${p1Hid})`;
+            document.getElementById('score-p2').textContent = p2Vis;
+            document.getElementById('hidden-p2').textContent = `(${p2Hid})`;
+        }
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
+```
